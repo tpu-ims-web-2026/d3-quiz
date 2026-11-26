@@ -12,3 +12,4 @@ Web Design and Internet Programming project – topic D3.
 ## Test accounts (after seed.php)
 - Admin: admin@example.com / Admin12345
 - Member: member@example.com / Member12345
+Team: Elif Meral (Database & Testing), Şerife Naz Karadeli (Fronted & PHP)

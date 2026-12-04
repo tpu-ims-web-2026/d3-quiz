@@ -3,41 +3,99 @@ require_once 'includes/auth.php';
 $title = 'Home';
 $user = current_user();
 
-$quizzes = [];
-if ($user) {
-    $s = db()->prepare(
-        'SELECT q.id, q.title, q.description,
-                (SELECT COUNT(*) FROM questions WHERE quiz_id = q.id) AS qcount,
-                a.score, a.total
-         FROM quizzes q
-         LEFT JOIN attempts a ON a.quiz_id = q.id AND a.user_id = ?
-         WHERE EXISTS (SELECT 1 FROM questions WHERE quiz_id = q.id)
-         ORDER BY q.id DESC'
-    );
-    $s->execute([$user['id']]);
-    $quizzes = $s->fetchAll();
+$search = trim($_GET['q'] ?? '');
+$status = $_GET['status'] ?? 'all';
+if (!in_array($status, ['all', 'todo', 'done'], true)) {
+    $status = 'all';
 }
+
+$quizzes = [];
+$publicCount = 0;
+
+if ($user) {
+    $sql = 'SELECT q.id, q.title, q.description, q.cover_image,
+                   (SELECT COUNT(*) FROM questions WHERE quiz_id = q.id) AS qcount,
+                   a.score, a.total
+            FROM quizzes q
+            LEFT JOIN attempts a ON a.quiz_id = q.id AND a.user_id = ?
+            WHERE EXISTS (SELECT 1 FROM questions WHERE quiz_id = q.id)';
+    $params = [$user['id']];
+
+    if ($search !== '') {
+        $sql .= ' AND (q.title LIKE ? OR q.description LIKE ?)';
+        $like = '%' . $search . '%';
+        $params[] = $like;
+        $params[] = $like;
+    }
+    if ($status === 'todo') {
+        $sql .= ' AND a.id IS NULL';
+    } elseif ($status === 'done') {
+        $sql .= ' AND a.id IS NOT NULL';
+    }
+
+    $sql .= ' ORDER BY q.id DESC';
+    $s = db()->prepare($sql);
+    $s->execute($params);
+    $quizzes = $s->fetchAll();
+} else {
+    $publicCount = (int)db()->query(
+        'SELECT COUNT(*) FROM quizzes q WHERE EXISTS (SELECT 1 FROM questions WHERE quiz_id = q.id)'
+    )->fetchColumn();
+}
+
 include 'includes/header.php';
 ?>
 <h1>Quizzes</h1>
 <?php if (!$user): ?>
-  <p class="muted">Log in or register to take a quiz.</p>
-  <a class="btn" href="login.php">Log in</a>
+  <div class="card">
+    <h3>Welcome to Mark It</h3>
+    <p class="muted">Create an account or log in to take quizzes. Each quiz can only be taken once, and your score is saved automatically.</p>
+    <p class="muted"><strong><?= $publicCount ?></strong> <?= $publicCount === 1 ? 'quiz is' : 'quizzes are' ?> currently ready to take.</p>
+    <div class="actions">
+      <a class="btn" href="login.php">Log in</a>
+      <a class="btn ghost" href="register.php">Create account</a>
+    </div>
+  </div>
 <?php else: ?>
-  <?php if ($user['role'] === 'admin'): ?>
-    <a class="btn" href="admin_quizzes.php" style="margin:0 0 16px">Manage quizzes</a>
+  <div class="toolbar">
+    <p class="muted" style="margin:0">You can take each quiz only once.</p>
+    <?php if ($user['role'] === 'admin'): ?>
+      <a class="btn" style="margin:0" href="admin_quizzes.php">Manage quizzes</a>
+    <?php endif; ?>
+  </div>
+
+  <form class="card search-bar" method="get" action="index.php">
+    <input type="text" id="live-filter" name="q" value="<?= e($search) ?>" placeholder="Search quizzes by title or topic..." aria-label="Search quizzes">
+    <select name="status" aria-label="Filter by completion status">
+      <option value="all" <?= $status === 'all' ? 'selected' : '' ?>>All quizzes</option>
+      <option value="todo" <?= $status === 'todo' ? 'selected' : '' ?>>Not taken yet</option>
+      <option value="done" <?= $status === 'done' ? 'selected' : '' ?>>Completed</option>
+    </select>
+    <button type="submit">Search</button>
+    <?php if ($search !== '' || $status !== 'all'): ?>
+      <a class="btn ghost" href="index.php">Reset</a>
+    <?php endif; ?>
+  </form>
+
+  <?php if (!$quizzes): ?>
+    <div class="card muted">No quizzes match your search.</div>
   <?php endif; ?>
-  <p class="muted">You can take each quiz only once.</p>
-  <?php if (!$quizzes): ?><div class="card muted">No quizzes available yet.</div><?php endif; ?>
+  <div id="live-filter-empty" class="card muted is-hidden">No quizzes match your filter.</div>
+
   <?php foreach ($quizzes as $q): ?>
-    <div class="card item">
-      <div>
-        <h3><?= e($q['title']) ?></h3>
-        <div class="muted"><?= (int)$q['qcount'] ?> questions<?= $q['description'] !== '' ? ' · ' . e($q['description']) : '' ?></div>
+    <div class="card item quiz-item" data-search="<?= e($q['title'] . ' ' . $q['description']) ?>">
+      <div class="item-main">
+        <?php if (!empty($q['cover_image']) && is_file(__DIR__ . '/' . $q['cover_image'])): ?>
+          <img class="cover-thumb" src="<?= e($q['cover_image']) ?>" alt="<?= e($q['title']) ?> cover">
+        <?php endif; ?>
+        <div>
+          <h3><?= e($q['title']) ?></h3>
+          <div class="muted"><?= (int)$q['qcount'] ?> questions<?= $q['description'] !== '' ? ' · ' . e($q['description']) : '' ?></div>
+        </div>
       </div>
       <div class="actions">
         <?php if ($q['score'] !== null): ?>
-          <span class="badge">Score: <?= (int)$q['score'] ?>/<?= (int)$q['total'] ?></span>
+          <span class="badge ok">Score: <?= (int)$q['score'] ?>/<?= (int)$q['total'] ?></span>
           <a class="btn ghost" href="result.php?quiz_id=<?= (int)$q['id'] ?>">View result</a>
         <?php else: ?>
           <a class="btn" href="take.php?id=<?= (int)$q['id'] ?>">Take quiz</a>

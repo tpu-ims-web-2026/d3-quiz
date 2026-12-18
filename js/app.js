@@ -201,7 +201,7 @@ document.addEventListener('DOMContentLoaded', () => {
             valid = false;
           }
         });
-        if (valid && !window.confirm('Submit your answers? You cannot retake this quiz.')) {
+        if (valid && !window.confirm('Submit your answers?')) {
           valid = false;
         }
       }

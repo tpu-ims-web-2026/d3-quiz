@@ -49,7 +49,7 @@ include 'includes/header.php';
 <?php if (!$user): ?>
   <div class="card">
     <h3>Welcome to Mark It</h3>
-    <p class="muted">Create an account or log in to take quizzes. Each quiz can only be taken once, and your score is saved automatically.</p>
+    <p class="muted">Create an account or log in to take quizzes and track your scores.</p>
     <p class="muted"><strong><?= $publicCount ?></strong> <?= $publicCount === 1 ? 'quiz is' : 'quizzes are' ?> currently ready to take.</p>
     <div class="actions">
       <a class="btn" href="login.php">Log in</a>
@@ -58,7 +58,7 @@ include 'includes/header.php';
   </div>
 <?php else: ?>
   <div class="toolbar">
-    <p class="muted" style="margin:0">You can take each quiz only once.</p>
+    <p class="muted" style="margin:0">Pick a quiz to start or retake any completed quiz.</p>
     <?php if ($user['role'] === 'admin'): ?>
       <a class="btn" style="margin:0" href="admin_quizzes.php">Manage quizzes</a>
     <?php endif; ?>
@@ -97,6 +97,7 @@ include 'includes/header.php';
         <?php if ($q['score'] !== null): ?>
           <span class="badge ok">Score: <?= (int)$q['score'] ?>/<?= (int)$q['total'] ?></span>
           <a class="btn ghost" href="result.php?quiz_id=<?= (int)$q['id'] ?>">View result</a>
+          <a class="btn" href="take.php?id=<?= (int)$q['id'] ?>">Retake quiz</a>
         <?php else: ?>
           <a class="btn" href="take.php?id=<?= (int)$q['id'] ?>">Take quiz</a>
         <?php endif; ?>

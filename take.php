@@ -13,14 +13,6 @@ if (!$quiz) {
     exit('Quiz not found.');
 }
 
-// SIGNATURE RULE (check 1 of 2): a member can take each quiz only once.
-$s = db()->prepare('SELECT 1 FROM attempts WHERE user_id = ? AND quiz_id = ?');
-$s->execute([$uid, $id]);
-if ($s->fetch()) {
-    header('Location: result.php?quiz_id=' . $id);
-    exit;
-}
-
 $s = db()->prepare('SELECT id, question_text, option_a, option_b, option_c, option_d FROM questions WHERE quiz_id = ? ORDER BY id');
 $s->execute([$id]);
 $questions = $s->fetchAll();
@@ -62,15 +54,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$allValid) {
         $error = 'Please answer every question before submitting.';
     } else {
-        try {
-            // SIGNATURE RULE (check 2 of 2): UNIQUE (user_id, quiz_id) in attempts rejects a second attempt.
-            $s = db()->prepare('INSERT INTO attempts (user_id, quiz_id, score, total) VALUES (?, ?, ?, ?)');
-            $s->execute([$uid, $id, $score, count($correct)]);
-        } catch (PDOException $ex) {
-            if ($ex->getCode() !== '23000') {
-                throw $ex;
-            }
-        }
+        $s = db()->prepare(
+            'INSERT INTO attempts (user_id, quiz_id, score, total)
+             VALUES (?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE score = VALUES(score), total = VALUES(total), taken_at = CURRENT_TIMESTAMP'
+        );
+        $s->execute([$uid, $id, $score, count($correct)]);
+        $_SESSION['last_answers'][$id] = $selectedAnswers;
         header('Location: result.php?quiz_id=' . $id);
         exit;
     }
@@ -87,7 +77,7 @@ include 'includes/header.php';
 <?php if ($quiz['description'] !== ''): ?>
   <p class="muted"><?= e($quiz['description']) ?></p>
 <?php endif; ?>
-<p class="muted">Answer every question. You cannot retake this quiz.</p>
+<p class="muted">Answer every question and submit to record your score.</p>
 
 <?php if ($error): ?><div class="msg error" role="alert"><?= e($error) ?></div><?php endif; ?>
 

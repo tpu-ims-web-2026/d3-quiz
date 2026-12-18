@@ -25,7 +25,7 @@ $title = 'My results';
 include 'includes/header.php';
 ?>
 <h1>My results</h1>
-<p class="muted">Completed quizzes for <?= e(current_user()['name']) ?>. Each quiz can be taken once.</p>
+<p class="muted">Completed quizzes for <?= e(current_user()['name']) ?>. You can review answers or retake any quiz.</p>
 
 <div class="stats-row">
   <div class="stat-box">
@@ -53,6 +53,7 @@ include 'includes/header.php';
       <div class="actions">
         <span class="badge ok"><?= (int)$a['score'] ?>/<?= (int)$a['total'] ?></span>
         <a class="btn ghost" href="result.php?quiz_id=<?= (int)$a['quiz_id'] ?>">View answers</a>
+        <a class="btn" href="take.php?id=<?= (int)$a['quiz_id'] ?>">Retake</a>
       </div>
     </div>
   <?php endforeach; ?>
